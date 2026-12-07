@@ -30,7 +30,7 @@ from decimal import Decimal
 from unittest import TestCase
 from service import app
 from service.common import status
-from service.models import db, init_db, Product
+from service.models import db, init_db, Product, Category
 from tests.factories import ProductFactory
 
 # Disable all but critical errors during normal test run
@@ -164,6 +164,114 @@ class TestProductRoutes(TestCase):
         self.assertEqual(response.status_code, status.HTTP_415_UNSUPPORTED_MEDIA_TYPE)
 
     #
+
+    def test_get_product(self):
+        """It should Read a Product"""
+        product = ProductFactory()
+        product.id = None
+        product.create()
+
+        response = self.client.get(f"/products/{product.id}")
+
+        self.assertEqual(response.status_code, 200)
+        data = response.get_json()
+
+        self.assertEqual(data["id"], product.id)
+        self.assertEqual(data["name"], product.name)
+
+    def test_update_product(self):
+        """It should Update a Product"""
+        product = ProductFactory()
+        product.id = None
+        product.create()
+
+        product.name = "Updated Product"
+        product.description = "Updated description"
+
+        response = self.client.put(
+            f"/products/{product.id}",
+            json=product.serialize()
+        )
+
+        self.assertEqual(response.status_code, 200)
+
+        data = response.get_json()
+        self.assertEqual(data["name"], "Updated Product")
+        self.assertEqual(data["description"], "Updated description")
+
+    def test_delete_product(self):
+        """It should Delete a Product"""
+        product = ProductFactory()
+        product.id = None
+        product.create()
+
+        response = self.client.delete(f"/products/{product.id}")
+
+        self.assertEqual(response.status_code, 204)
+
+        response = self.client.get(f"/products/{product.id}")
+        self.assertEqual(response.status_code, 404)
+
+    def test_list_all_products(self):
+        """It should List All Products"""
+        products = ProductFactory.create_batch(5)
+
+        for product in products:
+            product.id = None
+            product.create()
+
+        response = self.client.get("/products")
+
+        self.assertEqual(response.status_code, 200)
+        data = response.get_json()
+
+        self.assertEqual(len(data), 5)
+
+    def test_list_products_by_name(self):
+        """It should List Products by Name"""
+        product = ProductFactory()
+        product.id = None
+        product.name = "Test Product"
+        product.create()
+
+        response = self.client.get("/products?name=Test%20Product")
+
+        self.assertEqual(response.status_code, 200)
+        data = response.get_json()
+
+        self.assertEqual(len(data), 1)
+        self.assertEqual(data[0]["name"], "Test Product")
+
+    def test_list_products_by_category(self):
+        """It should List Products by Category"""
+        product = ProductFactory()
+        product.id = None
+        product.category = Category.FOOD
+        product.create()
+
+        response = self.client.get("/products?category=FOOD")
+
+        self.assertEqual(response.status_code, 200)
+        data = response.get_json()
+
+        self.assertEqual(len(data), 1)
+        self.assertEqual(data[0]["category"], "FOOD")
+
+    def test_list_products_by_availability(self):
+        """It should List Products by Availability"""
+        product = ProductFactory()
+        product.id = None
+        product.available = True
+        product.create()
+
+        response = self.client.get("/products?available=true")
+
+        self.assertEqual(response.status_code, 200)
+        data = response.get_json()
+
+        self.assertEqual(len(data), 1)
+        self.assertEqual(data[0]["available"], True)
+
     # ADD YOUR TEST CASES HERE
     #
 

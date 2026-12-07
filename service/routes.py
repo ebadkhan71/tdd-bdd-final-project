@@ -19,33 +19,36 @@
 Product Store Service with UI
 """
 from flask import jsonify, request, abort
-from flask import url_for  # noqa: F401 pylint: disable=unused-import
-from service.models import Product
+from flask import url_for  # noqa: F401 pylint: disable=unused-import, request
+from service.models import Product, Category
 from service.common import status  # HTTP Status Codes
 from . import app
-
 
 ######################################################################
 # H E A L T H   C H E C K
 ######################################################################
+
+
 @app.route("/health")
 def healthcheck():
     """Let them know our heart is still beating"""
     return jsonify(status=200, message="OK"), status.HTTP_200_OK
 
-
 ######################################################################
 # H O M E   P A G E
 ######################################################################
+
+
 @app.route("/")
 def index():
     """Base URL for our service"""
     return app.send_static_file("index.html")
 
-
 ######################################################################
 #  U T I L I T Y   F U N C T I O N S
 ######################################################################
+
+
 def check_content_type(content_type):
     """Checks that the media type is correct"""
     if "Content-Type" not in request.headers:
@@ -68,6 +71,8 @@ def check_content_type(content_type):
 ######################################################################
 # C R E A T E   A   N E W   P R O D U C T
 ######################################################################
+
+
 @app.route("/products", methods=["POST"])
 def create_products():
     """
@@ -92,7 +97,6 @@ def create_products():
     # location_url = url_for("get_products", product_id=product.id, _external=True)
     location_url = "/"  # delete once READ is implemented
     return jsonify(message), status.HTTP_201_CREATED, {"Location": location_url}
-
 
 ######################################################################
 # L I S T   A L L   P R O D U C T S
@@ -122,7 +126,76 @@ def create_products():
 # D E L E T E   A   P R O D U C T
 ######################################################################
 
-
 #
 # PLACE YOUR CODE TO DELETE A PRODUCT HERE
 #
+
+
+@app.route("/products/<int:product_id>", methods=["GET"])
+def read_product(product_id):
+    """Read a Product"""
+    app.logger.info("Request to Read a product with id %s", product_id)
+
+    product = Product.find(product_id)
+
+    if not product:
+        abort(404, f"Product with id '{product_id}' was not found.")
+
+    return jsonify(product.serialize()), 200
+
+
+@app.route("/products/<int:product_id>", methods=["PUT"])
+def update_product(product_id):
+    """Update a Product"""
+    app.logger.info("Request to Update a product with id %s", product_id)
+
+    product = Product.find(product_id)
+
+    if not product:
+        abort(404, f"Product with id '{product_id}' was not found.")
+
+    data = request.get_json()
+    product.deserialize(data)
+    product.update()
+
+    return jsonify(product.serialize()), 200
+
+
+@app.route("/products/<int:product_id>", methods=["DELETE"])
+def delete_product(product_id):
+    """Delete a Product"""
+    app.logger.info("Request to Delete a product with id %s", product_id)
+
+    product = Product.find(product_id)
+
+    if not product:
+        abort(404, f"Product with id '{product_id}' was not found.")
+
+    product.delete()
+
+    return "", 204
+
+
+@app.route("/products", methods=["GET"])
+def list_products():
+    """List all Products or filter by Name, Category, or Availability"""
+    app.logger.info("Request to List Products")
+
+    name = request.args.get("name")
+    category = request.args.get("category")
+    available = request.args.get("available")
+
+    if name:
+        products = Product.find_by_name(name)
+    elif category:
+        products = Product.find_by_category(Category[category.upper()])
+    elif available is not None:
+        products = Product.find_by_availability(
+            available.lower() == "true"
+        )
+    else:
+        products = Product.all()
+
+    results = [product.serialize() for product in products]
+
+    return jsonify(results), 200
